@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BaseApp - Abonelik Paneli</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="module">
+        import { ethers } from "https://cdnjs.cloudflare.com/ajax/libs/ethers/6.7.0/ethers.min.js";
+
+        // --- AYARLAR ---
+        const contractAddress = "0x14F93adeF2d2B365C7f3E8Ca92d5c105297C9b2C"; // Senin sözleşme adresin
+        const abi = [
+            "function subscribe(address creator, uint8 durationType) external payable",
+            "function checkAccess(address creator, address subscriber) external view returns (bool)"
+        ];
+
+        let signer;
+        let contract;
+
+        async function connectWallet() {
+            if (window.ethereum) {
+                const provider = new ethers.BrowserProvider(window.ethereum);
+                await provider.send("eth_requestAccounts", []);
+                signer = await provider.getSigner();
+                contract = new ethers.Contract(contractAddress, abi, signer);
+                
+                const address = await signer.getAddress();
+                document.getElementById('walletAddress').innerText = "Bağlı: " + address.substring(0,6) + "...";
+                document.getElementById('subscribeSection').classList.remove('hidden');
+            } else {
+                alert("Lütfen Base (Coinbase Wallet) uygulamasını kullanın!");
+            }
+        }
+
+        async function handleSubscribe(durationType, priceEth) {
+            const creatorAddress = document.getElementById('creatorAddress').value;
+            if (!ethers.isAddress(creatorAddress)) {
+                alert("Lütfen geçerli bir üretici adresi girin.");
+                return;
+            }
+
+            try {
+                const tx = await contract.subscribe(creatorAddress, durationType, {
+                    value: ethers.parseEther(priceEth)
+                });
+                alert("İşlem gönderildi, onay bekleniyor...");
+                await tx.wait();
+                alert("Tebrikler! Abonelik başarılı.");
+            } catch (error) {
+                console.error(error);
+                alert("Hata oluştu: " + error.reason);
+            }
+        }
+
+        window.connectWallet = connectWallet;
+        window.handleSubscribe = handleSubscribe;
+    </script>
+</head>
+<body class="bg-slate-50 font-sans text-slate-900">
+
+    <nav class="p-6 flex justify-between items-center bg-white shadow-sm">
+        <h1 class="text-2xl font-bold text-blue-600 tracking-tight">BaseApp</h1>
+        <button onclick="connectWallet()" id="walletAddress" class="bg-blue-600 text-white px-6 py-2 rounded-full font-semibold hover:bg-blue-700 transition">
+            Cüzdanı Bağla
+        </button>
+    </nav>
+
+    <main class="max-w-2xl mx-auto mt-12 p-6">
+        <div class="bg-white p-8 rounded-3xl shadow-xl border border-slate-100 text-center">
+            <h2 class="text-3xl font-extrabold mb-4">İçerik Üreticisine Abone Ol</h2>
+            <p class="text-slate-500 mb-8 text-lg">Favori üreticini destekle ve özel içeriklere eriş.</p>
+
+            <div id="subscribeSection" class="hidden space-y-6">
+                <div>
+                    <label class="block text-left text-sm font-bold text-slate-700 mb-2">Üretici Cüzdan Adresi</label>
+                    <input type="text" id="creatorAddress" placeholder="0x..." class="w-full p-4 border border-slate-200 rounded-2xl focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <button onclick="handleSubscribe(0, '0.001')" class="border-2 border-blue-100 p-4 rounded-2xl hover:border-blue-500 transition group">
+                        <span class="block text-sm font-bold text-slate-400 group-hover:text-blue-500 text-center uppercase">1 AY</span>
+                        <span class="block text-xl font-black mt-2">0.001 ETH</span>
+                    </button>
+                    <button onclick="handleSubscribe(1, '0.0025')" class="border-2 border-blue-600 p-4 rounded-2xl bg-blue-50 hover:bg-blue-100 transition relative">
+                        <span class="absolute -top-3 left-1/2 -translate-x-1/2 bg-blue-600 text-white text-[10px] px-2 py-1 rounded-full uppercase font-bold">Popüler</span>
+                        <span class="block text-sm font-bold text-blue-600 text-center uppercase text-center">3 AY</span>
+                        <span class="block text-xl font-black mt-2">0.0025 ETH</span>
+                    </button>
+                    <button onclick="handleSubscribe(2, '0.009')" class="border-2 border-blue-100 p-4 rounded-2xl hover:border-blue-500 transition group">
+                        <span class="block text-sm font-bold text-slate-400 group-hover:text-blue-500 text-center uppercase">12 AY</span>
+                        <span class="block text-xl font-black mt-2">0.009 ETH</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <p class="mt-8 text-center text-slate-400 text-sm">
+            Tüm işlemler güvenli bir şekilde Base ağında gerçekleştirilir.<br>
+            Abonelik tutarının %10'u platform komisyonu olarak kesilir.
+        </p>
+    </main>
+
+</body>
+</html>
